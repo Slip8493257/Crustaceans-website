@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Concord West Crustaceans | Home</title>
+
+  <style>
+    :root {
+      --primary: #a81d1d;
+      --accent-light: #ffedd5;
+      --ink: #2b1a16;
+      --muted: #7c6a64;
+      --line: #f0ded3;
+      --page: #fcf7f4;
+      --white: #fff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--ink);
+      background: var(--page);
+    }
+
+    header { background: linear-gradient(110deg, #a81d1d, #c2410c); color: white; padding: 25px 22px; border-bottom: 5px solid #f97316; }
+
+    .header-inner, main {
+      width: min(1100px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+
+    .club-name {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      opacity: .8;
+      text-transform: uppercase;
+    }
+
+    header h1 { margin: 9px 0 5px; font-size: 30px; }
+    header p { margin: 0; color: #ffedd5; }
+
+    nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    nav a {
+      color: white;
+      border: 1px solid #ffffff55;
+      border-radius: 20px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: bold;
+      text-decoration: none;
+    }
+    nav a.active { background: white; color: var(--primary); }
+    .leader-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+    .leader-grid > div { min-width: 0; }
+    .leader-grid h3.table-title { margin-top: 0; }
+    @media (max-width: 700px) {
+      .leader-grid { grid-template-columns: 1fr; gap: 24px; }
+    }
+
+    .form {
+      max-width: 560px;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .form label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
+    .form select, .form input[type=number], .form input[type=text], .form input[type=password] {
+      display: block;
+      width: 100%;
+      margin-top: 6px;
+      padding: 10px;
+      font: inherit;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .form input:disabled { background: var(--page); }
+    .form fieldset[hidden] { display: none; }
+    #manageOpponent { margin-bottom: 12px; }
+    .form fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 16px; padding: 14px; }
+    .form legend { font-weight: bold; padding: 0 6px; }
+    .form button {
+      background: var(--primary);
+      color: white;
+      border: 1px solid var(--primary);
+      border-radius: 8px;
+      padding: 10px 16px;
+      margin: 0 8px 8px 0;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .form button.secondary { background: white; color: var(--primary); }
+    .form button:disabled { opacity: .4; cursor: default; }
+    #message { min-height: 20px; margin: 8px 0 0; font-weight: bold; font-size: 14px; }
+
+    .match-table thead th, .match-table tbody td { padding: 11px 9px; text-align: right; }
+    .match-table thead .match, .match-table tbody .match {
+      text-align: left;
+      position: sticky;     /* stays in view when scrolling sideways */
+      left: 0;
+      background: white;
+      font-weight: bold;
+    }
+    .match-table thead th.opp, .match-table tbody td.opp { text-align: left; }
+    .match-table .start { border-left: 3px solid var(--accent-light); }
+    .match-table thead th.group { text-align: center; font-size: 13px; color: var(--primary); background: var(--accent-light); border-left-color: white; }
+
+    .filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .filters label { font-size: 13px; font-weight: bold; }
+    .filters select {
+      display: block; width: 100%; margin-top: 6px; padding: 10px; font: inherit;
+      border: 1px solid var(--line); border-radius: 8px; background: white;
+    }
+    @media (max-width: 700px) {
+      .filters { grid-template-columns: 1fr 1fr; }
+    }
+
+    .player-link { color: var(--primary); font-weight: bold; }
+
+    main { padding: 34px 0 55px; }
+
+    .section-heading {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .section-heading h2 { margin: 0 0 5px; font-size: 24px; }
+    .section-heading p { margin: 0; color: var(--muted); font-size: 14px; }
+
+    .player-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .player-card {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      overflow: hidden;
+      box-shadow: 0 4px 15px #7c1d1d14;
+    }
+
+    .card-top { padding: 20px; border-bottom: 1px solid var(--line); }
+    .player-card h3 { margin: 0 0 7px; font-size: 21px; }
+
+    .role {
+      display: inline-block;
+      color: var(--primary);
+      background: var(--accent-light);
+      border-radius: 20px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .card-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 5px 20px 15px;
+    }
+
+    .stat { padding: 15px 8px 13px 0; border-bottom: 1px solid var(--line); }
+    .stat:nth-child(odd) { padding-right: 10px; }
+    .stat:nth-child(even) { padding-left: 12px; border-left: 1px solid var(--line); }
+    .stat:nth-last-child(-n+2):nth-child(odd), .stat:last-child { border-bottom: 0; }
+
+    .stat-label {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      margin-bottom: 7px;
+    }
+
+    .stat-value { font-size: 23px; font-weight: 750; }
+
+    .card-action {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 20px;
+      background: #fffaf6;
+      border-top: 1px solid var(--line);
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: bold;
+      text-decoration: none;
+    }
+
+    .card-action span { font-size: 18px; }
+    .card-action:hover, .card-action:focus { background: var(--accent-light); }
+
+    .back {
+      display: inline-block;
+      margin-bottom: 18px;
+      color: var(--primary);
+      font-weight: bold;
+      font-size: 14px;
+      text-decoration: none;
+    }
+
+    h3.table-title { margin: 30px 0 12px; font-size: 19px; }
+
+    .table-wrap {
+      overflow-x: auto;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; white-space: nowrap; }
+    th, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid var(--line); }
+    th:first-child, td:first-child,
+    th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    tbody tr:last-child td { border-bottom: 0; }
+
+    @media (max-width: 850px) {
+      .player-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 580px) {
+      .header-inner, main { width: min(100% - 28px, 500px); }
+      header h1 { font-size: 26px; }
+      .player-grid { grid-template-columns: 1fr; }
+      .section-heading { align-items: start; flex-direction: column; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="header-inner">
+      <div class="club-name">Concord West Crustaceans</div>
+      <h1>Player Statistics</h1>
+      <nav>
+        <a href="#" id="nav-players">Players</a>
+        <a href="#leaderboard" id="nav-leaderboard">Leaderboard</a>
+        <a href="#update" id="nav-update">Update Stats</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="app"></main>
+
+  <script>
+    // Players are added through Update Stats. Each match is stored as:
+    // bat:   [runs, balls faced, not out?, 4s, 6s]  null if they didn't bat
+    // bowl:  [balls bowled, runs given, wickets]    null if they didn't bowl
+    // field: [catches, run outs]
+    // opp:   opponent name
+    // type:  "one" (one day) or "two" (two day)
+    // venue: "Home", "Neutral" or "Away"
+    // pos:   batting position 1-11 (only if they batted)
+    // second: { bat, bowl, pos }  second innings of a two day game
+    const players = [];
+
+    // ===== SAVING (kept in this browser on this device) =====
+    const STORE = "clubCricketMatches";
+
+    const NEW_PLAYERS = "clubCricketNewPlayers";
+
+    // Players added through Update Stats
+    try {
+      (JSON.parse(localStorage.getItem(NEW_PLAYERS)) || [])
+        .forEach(p => players.push({ ...p, matches: [], added: true }));
+    } catch (e) { /* none added yet */ }
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE)) || {};
+      players.forEach(p => { if (saved[p.id]) p.matches = saved[p.id]; });
+    } catch (e) { /* nothing saved yet, or saving is blocked */ }
+
+    const OPPONENTS = "clubCricketOpponents";
+    let opponents = [];
+    try {
+      opponents = JSON.parse(localStorage.getItem(OPPONENTS)) || [];
+    } catch (e) { /* none added yet */ }
+
+    function save() {
+      try {
+        localStorage.setItem(NEW_PLAYERS, JSON.stringify(players
+          .filter(p => p.added)
+          .map(p => ({ id: p.id, name: p.name, role: p.role }))));
+        localStorage.setItem(OPPONENTS, JSON.stringify(opponents));
+        localStorage.setItem(STORE,
+          JSON.stringify(Object.fromEntries(players.map(p => [p.id, p.matches]))));
+        return true;
+      } catch (e) { return false; }
+    }
+
+    // ===== CALCULATIONS =====
+    const ratio = (a, b) => b ? (a / b).toFixed(2) : "–";
+    const overs = balls => Math.floor(balls / 6) + "." + (balls % 6);
+    const sum = (list, i) => list.reduce((total, item) => total + item[i], 0);
+    const score = b => b[0] + (b[2] ? "*" : "");
+
+    function getStats(player) {
+      const innings = player.matches.flatMap(m => m.second ? [m, m.second] : [m]);
+      const bat = innings.map(m => m.bat).filter(Boolean);
+      const bowl = innings.map(m => m.bowl).filter(Boolean);
+      const runs = sum(bat, 0);
+      const outs = bat.filter(b => !b[2]).length;
+      const wickets = sum(bowl, 2);
+      const conceded = sum(bowl, 1);
+      const bowled = sum(bowl, 0);
+      const high = [...bat].sort((a, b) => b[0] - a[0] || (b[2] ? 1 : 0) - (a[2] ? 1 : 0))[0];
+      const best = [...bowl].sort((a, b) => b[2] - a[2] || a[1] - b[1])[0];
+
+      const field = player.matches.map(m => m.field || [0, 0]);
+
+      return {
+        "Catches": sum(field, 0),
+        "Run outs": sum(field, 1),
+        "4s": bat.reduce((total, b) => total + (b[3] || 0), 0),
+        "6s": bat.reduce((total, b) => total + (b[4] || 0), 0),
+        "Matches": player.matches.length,
+        "Innings": bat.length,
+        "Not outs": bat.length - outs,
+        "Total runs": runs,
+        "Balls faced": sum(bat, 1),
+        "Batting average": ratio(runs, outs),
+        "Strike rate": ratio(runs * 100, sum(bat, 1)),
+        "Highest score": high ? score(high) : "–",
+        "50s": bat.filter(b => b[0] >= 50 && b[0] < 100).length,
+        "100s": bat.filter(b => b[0] >= 100).length,
+        "Overs": overs(bowled),
+        "Runs conceded": conceded,
+        "Total wickets": wickets,
+        "Bowling average": ratio(conceded, wickets),
+        "Economy": ratio(conceded * 6, bowled),
+        "Best figures": best ? best[2] + "/" + best[1] : "–"
+      };
+    }
+
+    const batting = ["Innings", "Not outs", "Total runs", "Balls faced",
+      "Batting average", "Strike rate", "Highest score", "4s", "6s", "50s", "100s"];
+    const bowling = ["Overs", "Runs conceded", "Total wickets",
+      "Bowling average", "Economy", "Best figures"];
+    const fielding = ["Catches", "Run outs"];
+
+    const cardFields = {
+      "Batter": ["Batting average", "Total runs", "Strike rate", "Highest score", ...fielding],
+      "Bowler": ["Bowling average", "Total wickets", "Economy", "Best figures", ...fielding],
+      "All-rounder": ["Batting average", "Bowling average", "Total runs", "Total wickets", ...fielding]
+    };
+
+    // O1, O2... for one day games and T1, T2... for two day games.
+    // Older matches with no type show as R until they are edited.
+    function labels(matches) {
+      const count = {};
+      return matches.map(m => {
+        const letter = m.type === "one" ? "O" : m.type === "two" ? "T" : "R";
+        count[letter] = (count[letter] || 0) + 1;
+        return letter + count[letter];
+      });
+    }
+
+    const POSITIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    const VENUES = ["Home", "Neutral", "Away"];
+    const TYPES = { one: "One day", two: "Two day" };
+
+    // ===== PAGE BUILDING =====
+    const statsGrid = (stats, fields) => fields.map(f => `
+      <div class="stat">
+        <span class="stat-label">${f}</span>
+        <span class="stat-value">${stats[f]}</span>
+      </div>`).join("");
+
+    const card = (player, title, fields, link) => `
+      <article class="player-card">
+        <div class="card-top">
+          <h3>${title}</h3>
+          <span class="role">${player.role}</span>
+        </div>
+        <div class="card-stats">${statsGrid(getStats(player), fields)}</div>
+        ${link ? `<a class="card-action" href="#${player.id}">Full Stats <span>→</span></a>` : ""}
+      </article>`;
+
+
+    function homePage() {
+      return `
+        <div class="section-heading">
+          <div>
+            <h2>Our Players</h2>
+          </div>
+        </div>
+        <section class="player-grid" aria-label="Player statistics">
+          ${players.map(p => card(p, p.name, cardFields[p.role], true)).join("")
+            || `<p>No players yet. Add one in <a class="player-link" href="#update">Update Stats</a>.</p>`}
+        </section>`;
+    }
+
+    function matchTable(player, shown) {
+      const names = labels(player.matches);   // numbered before filtering
+      // One shared Match column, then a block of columns for each discipline
+      const groups = [
+        ["Batting", ["Pos", "Runs", "Balls", "4s", "6s", "SR"], m => m.bat
+          ? [m.pos || "–", score(m.bat), m.bat[1], m.bat[3] || 0, m.bat[4] || 0, ratio(m.bat[0] * 100, m.bat[1])]
+          : ["–", "DNB", "–", "–", "–", "–"]],
+        ["Bowling", ["Overs", "Runs", "Wkts", "Econ"], m => m.bowl
+          ? [overs(m.bowl[0]), m.bowl[1], m.bowl[2], ratio(m.bowl[1] * 6, m.bowl[0])]
+          : ["–", "–", "–", "–"]],
+        ["Fielding", ["Catches", "Run outs"], m => m.field || [0, 0]]
+      ];
+      // The first cell of each block gets a divider line
+      const cells = (tag, values) => values.map((v, i) =>
+        `<${tag}${i ? "" : ' class="start"'}>${v}</${tag}>`).join("");
+
+      return `
+        <h3 class="table-title">Match by match</h3>
+        <div class="table-wrap">
+          <table class="match-table">
+            <thead>
+              <tr><th colspan="3" class="group">Match</th>${groups.map(g =>
+                `<th colspan="${g[1].length}" class="start group">${g[0]}</th>`).join("")}</tr>
+              <tr><th class="match">Game</th><th class="opp">Opponent</th><th class="opp">Venue</th>${groups.map(g => cells("th", g[1])).join("")}</tr>
+            </thead>
+            <tbody>${shown.flatMap(m => {
+              // One row per innings; fielding is for the whole match, so show it once
+              const rows = [];
+              if (!m.hideFirst) rows.push([names[m.index], m]);
+              if (m.second) rows.push([names[m.index] + " (2nd)", m.second]);
+              return rows.map(([name, inn], i) => `
+              <tr><td class="match">${name}</td><td class="opp">${m.opp || "–"}</td><td class="opp">${m.venue || "–"}</td>${groups.map(g =>
+                cells("td", g[0] === "Fielding" ? (i ? ["–", "–"] : g[2](m)) : g[2](inn))).join("")}</tr>`);
+            }).join("") || `<tr><td class="opp" colspan="15">No matches to show.</td></tr>`}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    function playerPage(player) {
+      const select = (id, label, options) => `
+        <label>${label}
+          <select id="${id}">
+            <option value="">All</option>
+            ${options.map(([value, text]) => `<option value="${value}">${text}</option>`).join("")}
+          </select>
+        </label>`;
+      const same = list => list.map(x => [x, x]);
+      const played = [...new Set(player.matches.map(m => m.opp).filter(Boolean))].sort();
+
+      return `
+        <a class="back" href="#">← All players</a>
+        <div class="section-heading">
+          <div>
+            <h2>${player.name}</h2>
+            <p id="count"></p>
+          </div>
+        </div>
+        <div class="filters">
+          ${select("fPos", "Batting position", same(POSITIONS))}
+          ${select("fType", "Match type", Object.entries(TYPES))}
+          ${select("fVenue", "Home / away", same(VENUES))}
+          ${select("fOpp", "Opponent", same(played))}
+        </div>
+        <div id="results"></div>`;
+    }
+
+    // Recalculates the player's stats from the matches that pass the filters
+    function setUpFilters(player) {
+      function update() {
+        const value = id => document.getElementById(id).value;
+        const wanted = inn => !value("fPos") || Boolean(inn.bat && String(inn.pos) === value("fPos"));
+        const shown = player.matches
+          .map((m, index) => ({ ...m, index }))
+          .filter(m =>
+            (!value("fType") || m.type === value("fType")) &&
+            (!value("fVenue") || m.venue === value("fVenue")) &&
+            (!value("fOpp") || m.opp === value("fOpp")))
+          .map(m => {
+            const first = wanted(m);
+            const second = m.second && wanted(m.second) ? m.second : null;
+            if (!first && !second) return null;
+            return first ? { ...m, second }
+              : { ...m, second, bat: null, bowl: null, hideFirst: true };
+          })
+          .filter(Boolean);
+        const filtered = { ...player, matches: shown };
+        const total = player.matches.length;
+        const word = total === 1 ? "match" : "matches";
+
+        document.getElementById("count").textContent = player.role + " · " +
+          (shown.length === total ? total + " " + word + " this season"
+            : "showing " + shown.length + " of " + total + " " + word);
+        document.getElementById("results").innerHTML = `
+          <section class="player-grid">
+            ${card(filtered, "Batting", batting)}
+            ${card(filtered, "Bowling", bowling)}
+            ${card(filtered, "Fielding", fielding)}
+          </section>
+          ${matchTable(player, shown)}`;
+      }
+
+      ["fPos", "fType", "fVenue", "fOpp"].forEach(id => {
+        document.getElementById(id).onchange = update;
+      });
+      update();
+    }
+
+    // Every player, ranked from highest to lowest (equal totals share a rank)
+    function leaderList(title, field) {
+      const ranked = players
+        .map(p => ({ player: p, total: getStats(p)[field] }))
+        .sort((a, b) => b.total - a.total);
+      const rows = ranked.map(r => `
+        <tr>
+          <td>${ranked.findIndex(x => x.total === r.total) + 1}</td>
+          <td><a class="player-link" href="#${r.player.id}">${r.player.name}</a></td>
+          <td>${r.total}</td>
+        </tr>`).join("");
+
+      return `
+        <div>
+          <h3 class="table-title">${title}</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Rank</th><th>Player</th><th>${title}</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    function leaderboardPage() {
+      return `
+        <div class="section-heading">
+          <div>
+            <h2>Leaderboard</h2>
+            <p>Every player ranked by runs and wickets.</p>
+          </div>
+        </div>
+        <div class="leader-grid">
+          ${leaderList("Runs", "Total runs")}
+          ${leaderList("Wickets", "Total wickets")}
+        </div>`;
+    }
+
+    // ===== PASSWORD FOR UPDATE STATS =====
+    const PASSWORD = "Crustaceans";   // change it here (capitals matter)
+    let unlocked = false;             // locks again when the page is reloaded
+
+    function lockPage() {
+      return `
+        <div class="section-heading">
+          <div>
+            <h2>Update Stats</h2>
+            <p>Enter the password to continue.</p>
+          </div>
+        </div>
+        <form class="form" id="lock">
+          <label>Password
+            <input type="password" id="password" autocomplete="off">
+          </label>
+          <button type="submit">Unlock</button>
+          <p id="message" role="status"></p>
+        </form>`;
+    }
+
+    function setUpLock() {
+      document.getElementById("lock").onsubmit = event => {
+        event.preventDefault();
+        if (document.getElementById("password").value === PASSWORD) {
+          unlocked = true;
+          showPage();
+        } else {
+          document.getElementById("message").textContent = "Wrong password.";
+        }
+      };
+    }
+
+    // ===== UPDATE STATS PAGE =====
+    const $ = id => document.getElementById(id);
+
+    const numberBox = (id, label) =>
+      `<label>${label}<input type="number" id="${id}" min="0" step="1" inputmode="numeric"></label>`;
+
+    // Batting and bowling boxes. n is "" for the first innings and "2" for the second.
+    const inningsBoxes = (n, title) => `
+          <fieldset>
+            <legend>${title}Batting</legend>
+            <label><input type="checkbox" id="noBat${n}"> N/A (didn't bat)</label>
+            <label>Batting position
+              <select id="position${n}">
+                <option value="">Choose a position</option>
+                ${POSITIONS.map(p => `<option>${p}</option>`).join("")}
+              </select>
+            </label>
+            ${numberBox("runs" + n, "Runs")}
+            ${numberBox("balls" + n, "Balls faced")}
+            ${numberBox("fours" + n, "4s")}
+            ${numberBox("sixes" + n, "6s")}
+            <label><input type="checkbox" id="notOut${n}"> Not out</label>
+          </fieldset>
+
+          <fieldset>
+            <legend>${title}Bowling</legend>
+            <label><input type="checkbox" id="noBowl${n}"> N/A (didn't bowl)</label>
+            <label>Overs bowled (e.g. 7 or 7.3)
+              <input type="text" id="overs${n}" inputmode="decimal">
+            </label>
+            ${numberBox("given" + n, "Runs against (while bowling)")}
+            ${numberBox("wickets" + n, "Wickets")}
+          </fieldset>`;
+
+    function updatePage() {
+      return `
+        <div class="section-heading">
+          <div>
+            <h2>Update Stats</h2>
+            <p>Add a new match, or pick an old one to fix it.</p>
+          </div>
+        </div>
+        <form class="form" id="form" novalidate>
+          <label>Player
+            <select id="player">
+              ${players.map((p, i) => `<option value="${i}">${p.name}</option>`).join("")}
+              <option value="new">+ New player</option>
+            </select>
+          </label>
+
+          <div id="newPlayer" hidden>
+            <label>Player name
+              <input type="text" id="newName" maxlength="40">
+            </label>
+            <label>Position
+              <select id="newRole">
+                <option value="">Choose a position</option>
+                ${Object.keys(cardFields).map(r => `<option>${r}</option>`).join("")}
+              </select>
+            </label>
+            <button type="button" id="addPlayer">Add player</button>
+          </div>
+
+          <fieldset id="editPlayer" hidden>
+            <legend>Edit player</legend>
+            <label>Player name
+              <input type="text" id="editName" maxlength="40">
+            </label>
+            <label>Position
+              <select id="editRole">
+                ${Object.keys(cardFields).map(r => `<option>${r}</option>`).join("")}
+              </select>
+            </label>
+            <button type="button" id="saveEdit">Save name and position</button>
+            <button type="button" class="secondary" id="closeEdit">Done</button>
+            <p>To change past stats, choose a game under Match, change the numbers and press Save match.</p>
+          </fieldset>
+
+          <div id="matchArea">
+          <label>Match <select id="match"></select></label>
+          <label>Match type
+            <select id="type">
+              <option value="">Choose a match type</option>
+              ${Object.entries(TYPES).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}
+            </select>
+          </label>
+          <label>Home / neutral / away
+            <select id="venue">
+              <option value="">Choose one</option>
+              ${VENUES.map(v => `<option>${v}</option>`).join("")}
+            </select>
+          </label>
+          <label>Opponent
+            <select id="opponent">
+              <option value="">Choose an opponent</option>
+              ${opponents.map(o => `<option>${o}</option>`).join("")}
+              <option value="+">+ New opponent</option>
+            </select>
+          </label>
+
+          <button type="button" class="secondary" id="manageOpponent">Edit / remove opponent</button>
+          <fieldset id="opponentEditor" hidden>
+            <legend>Edit opponent</legend>
+            <label>Opponent name
+              <input type="text" id="renameOpponent" maxlength="40">
+            </label>
+            <button type="button" id="saveOpponent">Save new name</button>
+            <button type="button" class="secondary" id="removeOpponent">Remove opponent</button>
+            <button type="button" class="secondary" id="closeOpponent">Done</button>
+          </fieldset>
+
+          <div id="newOpponent" hidden>
+            <label>Opponent name
+              <input type="text" id="opponentName" maxlength="40">
+            </label>
+            <button type="button" id="addOpponent">Add opponent</button>
+          </div>
+
+          ${inningsBoxes("", "")}
+
+          <div id="secondArea" hidden>
+            <label><input type="checkbox" id="hasSecond"> Add a second innings</label>
+            <div id="secondBoxes" hidden>${inningsBoxes("2", "Second innings: ")}</div>
+          </div>
+
+          <fieldset>
+            <legend>Fielding</legend>
+            ${numberBox("catches", "Catches")}
+            ${numberBox("runOuts", "Run outs")}
+          </fieldset>
+
+          <button type="submit">Save match</button>
+          <button type="button" class="secondary" id="remove">Delete match</button>
+          <button type="button" class="secondary" id="clear">Clear all matches for this player</button>
+          <button type="button" class="secondary" id="editButton">Edit player</button>
+          <button type="button" class="secondary" id="deletePlayer">Delete player</button>
+          </div>
+          <p id="message" role="status"></p>
+        </form>`;
+    }
+
+    function setUpForm() {
+      const current = () => players[$("player").value];
+      const say = text => { $("message").textContent = text; };
+      const stored = ok => ok ? "Saved." : "Updated, but this browser would not save it.";
+
+      // Asks for a second press instead of using a pop-up, which some viewers block
+      let armed = null;
+      function disarm() {
+        if (!armed) return;
+        armed.button.textContent = armed.label;
+        armed = null;
+      }
+      function sure(id, warning) {
+        const button = $(id);
+        if (armed && armed.button === button) { disarm(); return true; }
+        disarm();
+        armed = { button, label: button.textContent };
+        button.textContent = "Press again to confirm";
+        say(warning);
+        return false;
+      }
+      // Doing anything else cancels the confirmation
+      const cancel = event => {
+        if (armed && event.target !== armed.button) { disarm(); say(""); }
+      };
+      ["click", "input", "change"].forEach(type => $("form").addEventListener(type, cancel, true));
+
+      function toggle() {
+        ["", "2"].forEach(n => {
+          ["position", "runs", "balls", "fours", "sixes", "notOut"].forEach(id => { $(id + n).disabled = $("noBat" + n).checked; });
+          ["overs", "given", "wickets"].forEach(id => { $(id + n).disabled = $("noBowl" + n).checked; });
+        });
+        $("secondArea").hidden = $("type").value !== "two";
+        $("secondBoxes").hidden = !$("hasSecond").checked;
+      }
+
+      // Fills one innings' boxes, or sets sensible blanks if there's nothing saved
+      function loadInnings(n, inn) {
+        const role = current().role;
+        const bat = inn ? inn.bat : null;
+        const bowl = inn ? inn.bowl : null;
+
+        $("noBat" + n).checked = inn ? !bat : role === "Bowler";
+        $("noBowl" + n).checked = inn ? !bowl : role === "Batter";
+        $("position" + n).value = (bat && inn.pos) || "";
+        $("runs" + n).value = bat ? bat[0] : "";
+        $("balls" + n).value = bat ? bat[1] : "";
+        $("fours" + n).value = bat ? bat[3] || 0 : "";
+        $("sixes" + n).value = bat ? bat[4] || 0 : "";
+        $("notOut" + n).checked = Boolean(bat && bat[2]);
+        $("overs" + n).value = bowl ? overs(bowl[0]) : "";
+        $("given" + n).value = bowl ? bowl[1] : "";
+        $("wickets" + n).value = bowl ? bowl[2] : "";
+      }
+
+      // Fills the boxes with the chosen match, or blanks them for a new one
+      function loadMatch() {
+        const m = current().matches[$("match").value];
+
+        loadInnings("", m);
+        $("hasSecond").checked = Boolean(m && m.second);
+        loadInnings("2", m && m.second);
+        $("catches").value = m && m.field ? m.field[0] : "";
+        $("runOuts").value = m && m.field ? m.field[1] : "";
+        $("opponent").value = (m && m.opp) || "";
+        $("newOpponent").hidden = true;
+        $("opponentEditor").hidden = true;
+        $("type").value = (m && m.type) || "";
+        $("venue").value = (m && m.venue) || "";
+        $("remove").disabled = !m;
+        toggle();
+      }
+
+      function listMatches(selected) {
+        const count = current().matches.length;
+        const names = labels(current().matches);
+        $("match").innerHTML = names
+          .map((name, i) => `<option value="${i}">${name}</option>`).join("") +
+          `<option value="${count}">New match</option>`;
+        $("match").value = selected === undefined ? count : selected;
+        loadMatch();
+      }
+
+      // A whole number of 0 or more, otherwise null
+      const whole = id => /^\d+$/.test($(id).value) ? Number($(id).value) : null;
+
+      // Shows either the new player boxes or the match boxes
+      function choosePlayer() {
+        const adding = $("player").value === "new";
+        $("newPlayer").hidden = !adding;
+        $("matchArea").hidden = adding;
+        $("editPlayer").hidden = true;
+        if (!adding) listMatches();
+        say("");
+      }
+
+      function addPlayer() {
+        const name = cleanName("newName");
+        const role = $("newRole").value;
+        if (!name || !role) return say("Type the player's name and choose a position.");
+        if (players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+          return say("There's already a player with that name.");
+        }
+
+        players.push({ id: "player-" + Date.now(), name, role, matches: [], added: true });
+        const ok = save();
+        const index = players.length - 1;
+        $("player").add(new Option(name, index), $("player").options.length - 1);
+        $("player").value = index;
+        $("newName").value = "";
+        $("newRole").value = "";
+        choosePlayer();
+        say(name + " added. " + stored(ok));
+      }
+
+      // Strips symbols that would break the page
+      const cleanName = id => $(id).value.replace(/[<>&"`]/g, "").trim();
+
+      function openEdit() {
+        const player = current();
+        $("editName").value = player.name;
+        $("editRole").value = player.role;
+        $("editPlayer").hidden = false;
+        // Start on their latest match, ready to correct it
+        if (player.matches.length) listMatches(player.matches.length - 1);
+        say("");
+        $("editPlayer").scrollIntoView();
+      }
+
+      function saveEdit() {
+        const player = current();
+        const name = cleanName("editName");
+        if (!name) return say("The player needs a name.");
+        if (players.some(p => p !== player && p.name.toLowerCase() === name.toLowerCase())) {
+          return say("There's already a player with that name.");
+        }
+        player.name = name;
+        player.role = $("editRole").value;
+        $("player").options[$("player").selectedIndex].text = name;
+        say(name + " updated. " + stored(save()));
+      }
+
+      function addOpponent() {
+        const typed = cleanName("opponentName");
+        if (!typed || typed === "+") return say("Type the opponent's name.");
+        // Reuse the existing spelling if it's already on the list
+        let name = opponents.find(o => o.toLowerCase() === typed.toLowerCase());
+        if (!name) {
+          name = typed;
+          opponents.push(name);
+          $("opponent").add(new Option(name, name), $("opponent").options.length - 1);
+        }
+        const ok = save();
+        $("opponent").value = name;
+        $("opponentName").value = "";
+        $("newOpponent").hidden = true;
+        say(name + " selected. " + (ok ? "Press Save match to add it to this match." : stored(ok)));
+      }
+
+      let editing = "";   // the opponent being renamed or removed
+
+      function openOpponent() {
+        if (!opponents.includes($("opponent").value)) {
+          return say("Choose the opponent from the list first, then press Edit / remove.");
+        }
+        editing = $("opponent").value;
+        $("renameOpponent").value = editing;
+        $("opponentEditor").hidden = false;
+        say("");
+      }
+
+      // Changes the opponent in every player's matches. An empty name removes it.
+      function replaceOpponent(oldName, newName) {
+        players.forEach(p => p.matches.forEach(m => { if (m.opp === oldName) m.opp = newName; }));
+        opponents = opponents.filter(o => o !== oldName);
+        if (newName && !opponents.includes(newName)) opponents.push(newName);
+
+        const chosen = $("opponent").value;
+        $("opponent").innerHTML = "";
+        $("opponent").add(new Option("Choose an opponent", ""));
+        opponents.forEach(o => $("opponent").add(new Option(o, o)));
+        $("opponent").add(new Option("+ New opponent", "+"));
+        $("opponent").value = chosen === oldName ? newName : chosen;
+        $("opponentEditor").hidden = true;
+        return save();
+      }
+
+      function renameOpponent() {
+        let name = cleanName("renameOpponent");
+        if (!name || name === "+") return say("Type the opponent's new name.");
+        const other = opponents.find(o => o !== editing && o.toLowerCase() === name.toLowerCase());
+        if (other) {
+          if (!sure("saveOpponent", other + " is already on the list. Press again to combine " + editing + " into it.")) return;
+          name = other;
+        }
+        const ok = replaceOpponent(editing, name);
+        say("Opponent updated to " + name + ". " + stored(ok));
+      }
+
+      function removeOpponent() {
+        const used = players.reduce((n, p) => n + p.matches.filter(m => m.opp === editing).length, 0);
+        const warning = used
+          ? " It's used in " + used + " saved player match record(s), which will show no opponent."
+          : "";
+        if (!sure("removeOpponent", "Remove " + editing + "?" + warning)) return;
+        const ok = replaceOpponent(editing, "");
+        say(editing + " removed. " + stored(ok));
+      }
+
+      $("manageOpponent").onclick = openOpponent;
+      $("saveOpponent").onclick = renameOpponent;
+      $("removeOpponent").onclick = removeOpponent;
+      $("closeOpponent").onclick = () => { $("opponentEditor").hidden = true; say(""); };
+      $("renameOpponent").onkeydown = event => {
+        if (event.key === "Enter") { event.preventDefault(); renameOpponent(); }
+      };
+
+      $("opponent").onchange = () => {
+        $("opponentEditor").hidden = true;
+        $("newOpponent").hidden = $("opponent").value !== "+";
+        say("");
+      };
+      $("addOpponent").onclick = addOpponent;
+      $("opponentName").onkeydown = event => {
+        if (event.key === "Enter") { event.preventDefault(); addOpponent(); }
+      };
+
+      $("editButton").onclick = openEdit;
+      $("saveEdit").onclick = saveEdit;
+      $("closeEdit").onclick = () => { $("editPlayer").hidden = true; say(""); };
+      $("editName").onkeydown = event => {
+        if (event.key === "Enter") { event.preventDefault(); saveEdit(); }
+      };
+
+      $("deletePlayer").onclick = () => {
+        const player = current();
+        if (!sure("deletePlayer", "Delete " + player.name + " and all their stats? This can't be undone.")) return;
+        players.splice(players.indexOf(player), 1);
+        const ok = save();
+        showPage();   // rebuilds the player list
+        $("message").textContent = player.name + " deleted. " + stored(ok);
+      };
+
+      $("player").onchange = choosePlayer;
+      $("addPlayer").onclick = addPlayer;
+      $("match").onchange = () => { loadMatch(); say(""); };
+      ["type", "hasSecond", "noBat", "noBowl", "noBat2", "noBowl2"].forEach(id => { $(id).onchange = toggle; });
+
+      // Reads one innings into target. Returns a message if something is wrong.
+      function readInnings(n, target) {
+        const where = n ? "Second innings: " : "";
+
+        if (!$("noBat" + n).checked) {
+          if (!$("position" + n).value) {
+            return where + "Choose a batting position, or tick N/A for batting.";
+          }
+          const runs = whole("runs" + n), balls = whole("balls" + n);
+          if (runs === null || balls === null) {
+            return where + "Enter runs and balls faced, or tick N/A for batting.";
+          }
+          // Blank 4s and 6s count as 0
+          const fours = $("fours" + n).value === "" ? 0 : whole("fours" + n);
+          const sixes = $("sixes" + n).value === "" ? 0 : whole("sixes" + n);
+          if (fours === null || sixes === null) {
+            return where + "4s and 6s must be whole numbers.";
+          }
+          if (fours * 4 + sixes * 6 > runs) {
+            return where + "Those 4s and 6s add up to more than the runs scored.";
+          }
+          target.pos = Number($("position" + n).value);
+          target.bat = [runs, balls, $("notOut" + n).checked, fours, sixes];
+        }
+
+        if (!$("noBowl" + n).checked) {
+          const parts = $("overs" + n).value.trim().match(/^(\d+)(?:\.([0-5]))?$/);
+          const given = whole("given" + n), wickets = whole("wickets" + n);
+          if (!parts || given === null || wickets === null) {
+            return where + "Enter overs (like 7 or 7.3), runs against and wickets, or tick N/A for bowling.";
+          }
+          if (wickets > 10) return where + "A bowler can take at most 10 wickets in an innings.";
+          target.bowl = [Number(parts[1]) * 6 + Number(parts[2] || 0), given, wickets];
+        }
+        return "";
+      }
+
+      $("form").onsubmit = event => {
+        event.preventDefault();
+        if ($("player").value === "new") return addPlayer();   // Enter key
+        const match = {};
+
+        if (!$("type").value || !$("venue").value || !$("opponent").value) {
+          return say("Choose the match type, home / neutral / away, and opponent.");
+        }
+        match.type = $("type").value;
+        match.venue = $("venue").value;
+
+        let problem = readInnings("", match);
+        if (!problem && match.type === "two" && $("hasSecond").checked) {
+          match.second = {};
+          problem = readInnings("2", match.second);
+        }
+        if (problem) return say(problem);
+
+        // Blank fielding boxes count as 0
+        const catches = $("catches").value === "" ? 0 : whole("catches");
+        const runOuts = $("runOuts").value === "" ? 0 : whole("runOuts");
+        if (catches === null || runOuts === null) {
+          return say("Catches and run outs must be whole numbers.");
+        }
+        match.field = [catches, runOuts];
+
+        if ($("opponent").value === "+") {
+          return say("Press Add opponent first, or choose one from the list.");
+        }
+        match.opp = $("opponent").value;
+
+        const index = Number($("match").value);
+        current().matches[index] = match;
+        const ok = save();
+        listMatches();
+        say(labels(current().matches)[index] + " for " + current().name + ": " + stored(ok));
+      };
+
+      $("remove").onclick = () => {
+        const index = Number($("match").value);
+        if (!sure("remove", "Delete " + labels(current().matches)[index] + "? Later games of the same type will move up one number.")) return;
+        current().matches.splice(index, 1);
+        const ok = save();
+        listMatches();
+        say("Match deleted. " + stored(ok));
+      };
+
+      $("clear").onclick = () => {
+        if (!sure("clear", "Delete every match for " + current().name + "? This can't be undone.")) return;
+        current().matches = [];
+        const ok = save();
+        listMatches();
+        say("All matches cleared. " + stored(ok));
+      };
+
+      choosePlayer();
+    }
+
+    // Shows the right page based on the link, e.g. index.html#leaderboard
+    function showPage() {
+      const player = players.find(p => "#" + p.id === location.hash);
+      const tab = player ? "players"
+        : location.hash === "#leaderboard" ? "leaderboard"
+        : location.hash === "#update" ? "update"
+        : "players";
+      const app = document.getElementById("app");
+
+      app.innerHTML = player ? playerPage(player)
+        : tab === "leaderboard" ? leaderboardPage()
+        : tab === "update" ? (unlocked ? updatePage() : lockPage())
+        : homePage();
+      if (player) setUpFilters(player);
+      if (tab === "update") unlocked ? setUpForm() : setUpLock();
+
+      document.title = "Concord West Crustaceans | " + (player ? player.name
+        : { players: "Home", leaderboard: "Leaderboard", update: "Update Stats" }[tab]);
+      ["players", "leaderboard", "update"].forEach(name => {
+        document.getElementById("nav-" + name).className = name === tab ? "active" : "";
+      });
+      window.scrollTo(0, 0);
+    }
+
+    window.addEventListener("hashchange", showPage);
+    showPage();
+  </script>
+
+</body>
+</html>
