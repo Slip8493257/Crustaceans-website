@@ -121,6 +121,20 @@
       .filters { grid-template-columns: 1fr 1fr; }
     }
 
+    #sync {
+      position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+      width: max-content; max-width: calc(100% - 28px);
+      background: var(--ink); color: white; border-radius: 20px;
+      padding: 10px 16px; font-size: 13px; font-weight: bold;
+    }
+    #sync.error { background: var(--primary); }
+    #sync[hidden] { display: none; }
+    .form button[hidden] { display: none; }
+    .form input[type=email] {
+      display: block; width: 100%; margin-top: 6px; padding: 10px; font: inherit;
+      border: 1px solid var(--line); border-radius: 8px;
+    }
+
     .player-link { color: var(--primary); font-weight: bold; }
 
     main { padding: 34px 0 55px; }
@@ -256,6 +270,7 @@
   </header>
 
   <main id="app"></main>
+  <div id="sync" role="status" hidden></div>
 
   <script>
     // Players are added through Update Stats. Each match is stored as:
@@ -271,27 +286,32 @@
     // round:  round number
     const players = [];
 
-    // ===== SAVING (kept in this browser on this device) =====
-    const STORE = "clubCricketMatches";
+    // ===== SHARED DATABASE (Firebase) =====
+    // These settings are safe to be public. The Firestore security rules are
+    // what stop other people from changing the stats.
+    const firebaseConfig = {
+      apiKey: "AIzaSyCrxjFW9J9speJAeNXL8Gxdqow5dB_b9MI",
+      authDomain: "crustaceans-stats.firebaseapp.com",
+      projectId: "crustaceans-stats",
+      storageBucket: "crustaceans-stats.firebasestorage.app",
+      messagingSenderId: "196091021644",
+      appId: "1:196091021644:web:e828f906c21212574767e9"
+    };
+    const SCORER_UID = "vsAsdgoqXnUFARSaZB8CGj0sHFR2";   // the only login that can save
+    const SDK = "https://www.gstatic.com/firebasejs/13.5.1/";
 
-    const NEW_PLAYERS = "clubCricketNewPlayers";
+    let opponents = [];
+    let db, auth, fs, authTools;       // filled in once Firebase has loaded
+    let unlocked = false;              // true while the scorer is logged in
+    let loaded = { players: false, club: false };
+    let loadError = "";
+    let refreshForm = null;            // set by the Update Stats page
+    const synced = new Map();          // what the database last held, per document
+    const ready = () => loaded.players && loaded.club;
 
-    // Players added through Update Stats
-    try {
-      (JSON.parse(localStorage.getItem(NEW_PLAYERS)) || [])
-        .forEach(p => players.push({ ...p, matches: [], added: true }));
-    } catch (e) { /* none added yet */ }
-
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORE)) || {};
-      players.forEach(p => { if (saved[p.id]) p.matches = saved[p.id]; });
-    } catch (e) { /* nothing saved yet, or saving is blocked */ }
-
-    // Players saved under the old spelling
-    players.forEach(p => { if (p.role === "All-rounder") p.role = "Allrounder"; });
-
-    // Older matches saved without a round number are numbered automatically
-    players.forEach(p => {
+    // Brings older records up to date
+    function tidy(p) {
+      if (p.role === "All-rounder") p.role = "Allrounder";
       const used = new Set(p.matches.map(m => m.round));
       let next = 1;
       p.matches.forEach(m => {
@@ -301,25 +321,145 @@
         used.add(next);
       });
       p.matches.sort((a, b) => a.round - b.round);
-    });
-
-    const OPPONENTS = "clubCricketOpponents";
-    let opponents = [];
-    try {
-      opponents = JSON.parse(localStorage.getItem(OPPONENTS)) || [];
-    } catch (e) { /* none added yet */ }
-
-    function save() {
-      try {
-        localStorage.setItem(NEW_PLAYERS, JSON.stringify(players
-          .filter(p => p.added)
-          .map(p => ({ id: p.id, name: p.name, role: p.role }))));
-        localStorage.setItem(OPPONENTS, JSON.stringify(opponents));
-        localStorage.setItem(STORE,
-          JSON.stringify(Object.fromEntries(players.map(p => [p.id, p.matches]))));
-        return true;
-      } catch (e) { return false; }
+      return p;
     }
+
+    const pack = p => JSON.stringify({ id: p.id, name: p.name, role: p.role, matches: p.matches });
+
+    function showStatus(text, isError) {
+      const box = document.getElementById("sync");
+      box.textContent = text;
+      box.className = isError ? "error" : "";
+      box.hidden = !text;
+    }
+
+    // Sends only what has changed. Returns false if it can't be saved right now.
+    function save() {
+      if (!db || !unlocked || !ready()) return false;
+      const batch = fs.writeBatch(db);
+      let changes = 0;
+      const put = (path, text) => {
+        if (synced.get(path) === text) return;
+        batch.set(fs.doc(db, path), { json: text });
+        synced.set(path, text);
+        changes++;
+      };
+
+      players.forEach(p => put("players/" + p.id, pack(p)));
+      put("club/opponents", JSON.stringify(opponents));
+      [...synced.keys()]
+        .filter(path => path.startsWith("players/") && !players.some(p => "players/" + p.id === path))
+        .forEach(path => { batch.delete(fs.doc(db, path)); synced.delete(path); changes++; });
+
+      if (changes) {
+        showStatus("Saving…");
+        batch.commit().then(() => {
+          showStatus("Saved for everyone ✓");
+          setTimeout(() => showStatus(""), 3000);
+        }).catch(error => {
+          showStatus("NOT saved: " + (error.code === "permission-denied"
+            ? "the database refused it. Check the Firestore rules."
+            : error.message), true);
+        });
+      }
+      return true;
+    }
+
+    // Redraws the page after something changes in the database
+    function refresh(listChanged) {
+      const onForm = location.hash === "#update" && unlocked && document.getElementById("form");
+      // Don't wipe boxes the scorer is filling in
+      if (onForm && !listChanged) { if (refreshForm) refreshForm(); return; }
+      showPage(true);
+    }
+
+    function receivePlayers(snapshot) {
+      // Ignore an empty offline copy: wait until the server has answered
+      if (!loaded.players && snapshot.metadata.fromCache) return;
+      let changed = !loaded.players, listChanged = !loaded.players;
+      const ids = new Set();
+
+      snapshot.forEach(d => {
+        const path = "players/" + d.id, text = d.data().json;
+        ids.add(d.id);
+        if (synced.get(path) === text) return;
+        const fresh = tidy(JSON.parse(text));
+        const existing = players.find(p => p.id === fresh.id);
+        if (existing) Object.assign(existing, fresh);
+        else { players.push(fresh); listChanged = true; }
+        synced.set(path, text);
+        changed = true;
+      });
+
+      for (let i = players.length - 1; i >= 0; i--) {
+        if (ids.has(players[i].id)) continue;
+        synced.delete("players/" + players[i].id);
+        players.splice(i, 1);
+        changed = listChanged = true;
+      }
+
+      loaded.players = true;
+      if (changed && ready()) refresh(listChanged);
+    }
+
+    function receiveClub(snapshot) {
+      if (!loaded.club && snapshot.metadata.fromCache) return;
+      const first = !loaded.club;
+      const text = snapshot.exists() ? snapshot.data().json : "[]";
+      loaded.club = true;
+      if (!first && synced.get("club/opponents") === text) return;
+      opponents = JSON.parse(text);
+      synced.set("club/opponents", text);
+      if (ready()) refresh(first);
+    }
+
+    async function connect() {
+      try {
+        const [app, firestore, authentication] = await Promise.all(
+          ["firebase-app.js", "firebase-firestore.js", "firebase-auth.js"].map(f => import(SDK + f)));
+        fs = firestore;
+        authTools = authentication;
+        const firebase = app.initializeApp(firebaseConfig);
+        db = fs.getFirestore(firebase);
+        auth = authTools.getAuth(firebase);
+
+        authTools.onAuthStateChanged(auth, user => {
+          const allowed = Boolean(user && user.uid === SCORER_UID);
+          if (allowed === unlocked) return;
+          unlocked = allowed;
+          if (location.hash === "#update") showPage(true);
+        });
+
+        const failed = error => {
+          loadError = error.code === "permission-denied"
+            ? "The database is locked. Publish the Firestore rules, then reload."
+            : "Couldn't load the stats: " + error.message;
+          showPage(true);
+        };
+        const options = { includeMetadataChanges: true };
+        fs.onSnapshot(fs.collection(db, "players"), options, receivePlayers, failed);
+        fs.onSnapshot(fs.doc(db, "club/opponents"), options, receiveClub, failed);
+      } catch (error) {
+        loadError = "Couldn't connect to the database. Check your internet and reload.";
+        showPage(true);
+      }
+    }
+
+    // ===== STATS LEFT IN THIS BROWSER (from before the shared database) =====
+    function oldStats() {
+      try {
+        const list = JSON.parse(localStorage.getItem("clubCricketNewPlayers")) || [];
+        const matches = JSON.parse(localStorage.getItem("clubCricketMatches")) || {};
+        return {
+          players: list.map(p => tidy({ id: p.id, name: p.name, role: p.role, matches: matches[p.id] || [] })),
+          opponents: JSON.parse(localStorage.getItem("clubCricketOpponents")) || []
+        };
+      } catch (e) { return { players: [], opponents: [] }; }
+    }
+
+    // Old players that aren't in the shared database yet
+    const notUploaded = () => oldStats().players.filter(old =>
+      !players.some(p => p.id === old.id || p.name.toLowerCase() === old.name.toLowerCase()));
 
     // ===== CALCULATIONS =====
     const ratio = (a, b) => b ? (a / b).toFixed(2) : "–";
@@ -600,35 +740,43 @@
         </div>`;
     }
 
-    // ===== PASSWORD FOR UPDATE STATS =====
-    const PASSWORD = "Crustaceans";   // change it here (capitals matter)
-    let unlocked = false;             // locks again when the page is reloaded
-
+    // ===== SCORER LOGIN =====
     function lockPage() {
       return `
         <div class="section-heading">
           <div>
             <h2>Update Stats</h2>
-            <p>Enter the password to continue.</p>
+            <p>Log in with the scorer email and password.</p>
           </div>
         </div>
         <form class="form" id="lock">
-          <label>Password
-            <input type="password" id="password" autocomplete="off">
+          <label>Email
+            <input type="email" id="email" autocomplete="username">
           </label>
-          <button type="submit">Unlock</button>
+          <label>Password
+            <input type="password" id="password" autocomplete="current-password">
+          </label>
+          <button type="submit">Log in</button>
           <p id="message" role="status"></p>
         </form>`;
     }
 
     function setUpLock() {
-      document.getElementById("lock").onsubmit = event => {
+      const say = text => { const m = document.getElementById("message"); if (m) m.textContent = text; };
+      document.getElementById("lock").onsubmit = async event => {
         event.preventDefault();
-        if (document.getElementById("password").value === PASSWORD) {
-          unlocked = true;
-          showPage();
-        } else {
-          document.getElementById("message").textContent = "Wrong password.";
+        say("Logging in…");
+        try {
+          const result = await authTools.signInWithEmailAndPassword(auth,
+            document.getElementById("email").value.trim(),
+            document.getElementById("password").value);
+          if (result.user.uid !== SCORER_UID) {
+            await authTools.signOut(auth);
+            say("That account isn't allowed to change stats.");
+          }
+        } catch (error) {
+          say(error.code === "auth/network-request-failed"
+            ? "No connection. Check your internet." : "Wrong email or password.");
         }
       };
     }
@@ -683,6 +831,8 @@
           </div>
         </div>
         <form class="form" id="form" novalidate>
+          <button type="button" class="secondary" id="logOut">Log out</button>
+          <button type="button" id="upload" hidden>Copy this browser's old stats to the shared database</button>
           <label>Player
             <select id="player">
               ${players.map((p, i) => `<option value="${i}">${p.name}</option>`).join("")}
@@ -793,7 +943,8 @@
     function setUpForm() {
       const current = () => players[$("player").value];
       const say = text => { $("message").textContent = text; };
-      const stored = ok => ok ? "Saved." : "Updated, but this browser would not save it.";
+      // The bar at the bottom of the screen confirms when the database has it
+      const stored = ok => ok ? "Done." : "NOT saved. Reload the page and log in again.";
 
       // Asks for a second press instead of using a pop-up, which some viewers block
       let armed = null;
@@ -1203,17 +1354,39 @@
         say("All matches cleared. " + stored(ok));
       };
 
+      $("logOut").onclick = () => authTools.signOut(auth);
+
+      $("upload").hidden = !notUploaded().length;
+      $("upload").onclick = () => {
+        const missing = notUploaded();
+        if (!sure("upload", "Copy " + missing.map(p => p.name).join(", ") + " to the shared database?")) return;
+        missing.forEach(p => players.push(p));
+        oldStats().opponents.forEach(o => { if (!opponents.includes(o)) opponents.push(o); });
+        const ok = save();
+        showPage();
+        $("message").textContent = missing.length + " player(s) copied. " + stored(ok);
+      };
+
       choosePlayer();
+      // If another device changes a locked (saved) round, show the new numbers
+      refreshForm = () => { if ($("lockable") && $("lockable").disabled) loadMatch(); };
     }
 
     // Shows the right page based on the link, e.g. index.html#leaderboard
-    function showPage() {
+    // keepPlace stops the page jumping to the top when data arrives
+    function showPage(keepPlace) {
       const player = players.find(p => "#" + p.id === location.hash);
       const tab = player ? "players"
         : location.hash === "#leaderboard" ? "leaderboard"
         : location.hash === "#update" ? "update"
         : "players";
       const app = document.getElementById("app");
+      refreshForm = null;
+
+      if (!ready() || loadError) {
+        app.innerHTML = `<p>${loadError || "Loading stats…"}</p>`;
+        return;
+      }
 
       app.innerHTML = player ? playerPage(player)
         : tab === "leaderboard" ? leaderboardPage()
@@ -1227,11 +1400,12 @@
       ["players", "leaderboard", "update"].forEach(name => {
         document.getElementById("nav-" + name).className = name === tab ? "active" : "";
       });
-      window.scrollTo(0, 0);
+      if (keepPlace !== true) window.scrollTo(0, 0);
     }
 
-    window.addEventListener("hashchange", showPage);
+    window.addEventListener("hashchange", () => showPage());
     showPage();
+    connect();
   </script>
 
 </body>
