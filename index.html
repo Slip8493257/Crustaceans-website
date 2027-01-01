@@ -79,7 +79,9 @@
       border-radius: 8px;
     }
     .form input:disabled { background: var(--page); }
+    .form label[hidden] { display: none; }
     .form fieldset[hidden] { display: none; }
+    .form #lockable { border: 0; padding: 0; margin: 0; min-width: 0; }
     #manageOpponent { margin-bottom: 12px; }
     .form fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 16px; padding: 14px; }
     .form legend { font-weight: bold; padding: 0 6px; }
@@ -255,14 +257,16 @@
 
   <script>
     // Players are added through Update Stats. Each match is stored as:
-    // bat:   [runs, balls faced, not out?, 4s, 6s]  null if they didn't bat
-    // bowl:  [balls bowled, runs given, wickets]    null if they didn't bowl
+    // bat:   [runs, balls faced, not out?, 4s, 6s, how out]  null if they didn't bat
+    // bowl:  [balls bowled, runs given, wickets, maidens]  null if they didn't bowl
     // field: [catches, run outs]
     // opp:   opponent name
     // type:  "one" (one day) or "two" (two day)
     // venue: "Home", "Neutral" or "Away"
     // pos:   batting position 1-11 (only if they batted)
     // second: { bat, bowl, pos }  second innings of a two day game
+    // forfeit: true if the game was forfeited (only round and match type are kept)
+    // round:  round number
     const players = [];
 
     // ===== SAVING (kept in this browser on this device) =====
@@ -280,6 +284,22 @@
       const saved = JSON.parse(localStorage.getItem(STORE)) || {};
       players.forEach(p => { if (saved[p.id]) p.matches = saved[p.id]; });
     } catch (e) { /* nothing saved yet, or saving is blocked */ }
+
+    // Players saved under the old spelling
+    players.forEach(p => { if (p.role === "All-rounder") p.role = "Allrounder"; });
+
+    // Older matches saved without a round number are numbered automatically
+    players.forEach(p => {
+      const used = new Set(p.matches.map(m => m.round));
+      let next = 1;
+      p.matches.forEach(m => {
+        if (m.round) return;
+        while (used.has(next)) next++;
+        m.round = next;
+        used.add(next);
+      });
+      p.matches.sort((a, b) => a.round - b.round);
+    });
 
     const OPPONENTS = "clubCricketOpponents";
     let opponents = [];
@@ -324,7 +344,7 @@
         "Run outs": sum(field, 1),
         "4s": bat.reduce((total, b) => total + (b[3] || 0), 0),
         "6s": bat.reduce((total, b) => total + (b[4] || 0), 0),
-        "Matches": player.matches.length,
+        "Matches": player.matches.filter(m => !m.forfeit).length,
         "Innings": bat.length,
         "Not outs": bat.length - outs,
         "Total runs": runs,
@@ -335,6 +355,7 @@
         "50s": bat.filter(b => b[0] >= 50 && b[0] < 100).length,
         "100s": bat.filter(b => b[0] >= 100).length,
         "Overs": overs(bowled),
+        "Maidens": bowl.reduce((total, b) => total + (b[3] || 0), 0),
         "Runs conceded": conceded,
         "Total wickets": wickets,
         "Bowling average": ratio(conceded, wickets),
@@ -345,14 +366,28 @@
 
     const batting = ["Innings", "Not outs", "Total runs", "Balls faced",
       "Batting average", "Strike rate", "Highest score", "4s", "6s", "50s", "100s"];
-    const bowling = ["Overs", "Runs conceded", "Total wickets",
+    const bowling = ["Overs", "Maidens", "Runs conceded", "Total wickets",
       "Bowling average", "Economy", "Best figures"];
     const fielding = ["Catches", "Run outs"];
 
+    // What each kind of player shows on their card
+    const batCard = ["Batting average", "Total runs", "Strike rate", "Highest score", ...fielding];
+    const bowlCard = ["Bowling average", "Total wickets", "Economy", "Best figures", ...fielding];
+    const bothCard = ["Batting average", "Bowling average", "Total runs", "Total wickets", ...fielding];
+
+    // The positions offered when adding or editing a player, in this order
     const cardFields = {
-      "Batter": ["Batting average", "Total runs", "Strike rate", "Highest score", ...fielding],
-      "Bowler": ["Bowling average", "Total wickets", "Economy", "Best figures", ...fielding],
-      "All-rounder": ["Batting average", "Bowling average", "Total runs", "Total wickets", ...fielding]
+      "Opening batter": batCard,
+      "Top order batter": batCard,
+      "Middle order batter": batCard,
+      "Batter": batCard,
+      "Batting allrounder": bothCard,
+      "Allrounder": bothCard,
+      "Bowling allrounder": bothCard,
+      "Bowler": bowlCard,
+      "Wicketkeeper": batCard,
+      "Wicketkeeper batter": batCard,
+      "N/A": bothCard
     };
 
     // O1, O2... for one day games and T1, T2... for two day games.
@@ -368,6 +403,8 @@
 
     const POSITIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
     const VENUES = ["Home", "Neutral", "Away"];
+    const DISMISSALS = ["Caught", "Bowled", "LBW", "Retired out", "Stumped", "Run out",
+      "Hit wicket", "Obstructed the field", "Hit the ball twice", "Timed out"];
     const TYPES = { one: "One day", two: "Two day" };
 
     // ===== PAGE BUILDING =====
@@ -405,12 +442,12 @@
       const names = labels(player.matches);   // numbered before filtering
       // One shared Match column, then a block of columns for each discipline
       const groups = [
-        ["Batting", ["Pos", "Runs", "Balls", "4s", "6s", "SR"], m => m.bat
-          ? [m.pos || "–", score(m.bat), m.bat[1], m.bat[3] || 0, m.bat[4] || 0, ratio(m.bat[0] * 100, m.bat[1])]
-          : ["–", "DNB", "–", "–", "–", "–"]],
-        ["Bowling", ["Overs", "Runs", "Wkts", "Econ"], m => m.bowl
-          ? [overs(m.bowl[0]), m.bowl[1], m.bowl[2], ratio(m.bowl[1] * 6, m.bowl[0])]
-          : ["–", "–", "–", "–"]],
+        ["Batting", ["Pos", "Runs", "Balls", "4s", "6s", "SR", "How out"], m => m.bat
+          ? [m.pos || "–", score(m.bat), m.bat[1], m.bat[3] || 0, m.bat[4] || 0, ratio(m.bat[0] * 100, m.bat[1]), m.bat[2] ? "Not out" : m.bat[5] || "–"]
+          : ["–", "DNB", "–", "–", "–", "–", "–"]],
+        ["Bowling", ["Overs", "Mdns", "Runs", "Wkts", "Econ"], m => m.bowl
+          ? [overs(m.bowl[0]), m.bowl[3] || 0, m.bowl[1], m.bowl[2], ratio(m.bowl[1] * 6, m.bowl[0])]
+          : ["–", "–", "–", "–", "–"]],
         ["Fielding", ["Catches", "Run outs"], m => m.field || [0, 0]]
       ];
       // The first cell of each block gets a divider line
@@ -422,19 +459,21 @@
         <div class="table-wrap">
           <table class="match-table">
             <thead>
-              <tr><th colspan="3" class="group">Match</th>${groups.map(g =>
+              <tr><th colspan="4" class="group">Match</th>${groups.map(g =>
                 `<th colspan="${g[1].length}" class="start group">${g[0]}</th>`).join("")}</tr>
-              <tr><th class="match">Game</th><th class="opp">Opponent</th><th class="opp">Venue</th>${groups.map(g => cells("th", g[1])).join("")}</tr>
+              <tr><th class="opp">Round</th><th class="match">Game</th><th class="opp">Opponent</th><th class="opp">Venue</th>${groups.map(g => cells("th", g[1])).join("")}</tr>
             </thead>
             <tbody>${shown.flatMap(m => {
+              // A forfeited game shows its name and nothing else
+              if (m.forfeit) return [`<tr><td class="opp">${m.round || "–"}</td><td class="match">${names[m.index]}</td><td colspan="16"></td></tr>`];
               // One row per innings; fielding is for the whole match, so show it once
               const rows = [];
               if (!m.hideFirst) rows.push([names[m.index], m]);
               if (m.second) rows.push([names[m.index] + " (2nd)", m.second]);
               return rows.map(([name, inn], i) => `
-              <tr><td class="match">${name}</td><td class="opp">${m.opp || "–"}</td><td class="opp">${m.venue || "–"}</td>${groups.map(g =>
+              <tr><td class="opp">${m.round || "–"}</td><td class="match">${name}</td><td class="opp">${m.opp || "–"}</td><td class="opp">${m.venue || "–"}</td>${groups.map(g =>
                 cells("td", g[0] === "Fielding" ? (i ? ["–", "–"] : g[2](m)) : g[2](inn))).join("")}</tr>`);
-            }).join("") || `<tr><td class="opp" colspan="15">No matches to show.</td></tr>`}
+            }).join("") || `<tr><td class="opp" colspan="18">No matches to show.</td></tr>`}
             </tbody>
           </table>
         </div>`;
@@ -488,12 +527,13 @@
           })
           .filter(Boolean);
         const filtered = { ...player, matches: shown };
-        const total = player.matches.length;
+        const total = player.matches.filter(m => !m.forfeit).length;
+        const count = shown.filter(m => !m.forfeit).length;
         const word = total === 1 ? "match" : "matches";
 
         document.getElementById("count").textContent = player.role + " · " +
-          (shown.length === total ? total + " " + word + " this season"
-            : "showing " + shown.length + " of " + total + " " + word);
+          (count === total ? total + " " + word + " this season"
+            : "showing " + count + " of " + total + " " + word);
         document.getElementById("results").innerHTML = `
           <section class="player-grid">
             ${card(filtered, "Batting", batting)}
@@ -602,6 +642,12 @@
             ${numberBox("fours" + n, "4s")}
             ${numberBox("sixes" + n, "6s")}
             <label><input type="checkbox" id="notOut${n}"> Not out</label>
+            <label id="howOutRow${n}">How out
+              <select id="howOut${n}">
+                <option value="">Choose how out</option>
+                ${DISMISSALS.map(d => `<option>${d}</option>`).join("")}
+              </select>
+            </label>
           </fieldset>
 
           <fieldset>
@@ -610,6 +656,7 @@
             <label>Overs bowled (e.g. 7 or 7.3)
               <input type="text" id="overs${n}" inputmode="decimal">
             </label>
+            ${numberBox("maidens" + n, "Maiden overs")}
             ${numberBox("given" + n, "Runs against (while bowling)")}
             ${numberBox("wickets" + n, "Wickets")}
           </fieldset>`;
@@ -655,7 +702,7 @@
             </label>
             <button type="button" id="saveEdit">Save name and position</button>
             <button type="button" class="secondary" id="closeEdit">Done</button>
-            <p>To change past stats, choose a game under Match, change the numbers and press Save match.</p>
+            <p>To change past stats, choose the round under Match, press Edit stats, make your changes and press Save match.</p>
           </fieldset>
 
           <div id="matchArea">
@@ -666,6 +713,11 @@
               ${Object.entries(TYPES).map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}
             </select>
           </label>
+          <fieldset id="lockable">
+          <label><input type="checkbox" id="forfeit"> Forfeit (no stats for this game)</label>
+          <label id="everyoneRow" hidden><input type="checkbox" id="everyone"> Add this forfeit for every player</label>
+
+          <div id="details">
           <label>Home / neutral / away
             <select id="venue">
               <option value="">Choose one</option>
@@ -711,9 +763,13 @@
             ${numberBox("runOuts", "Run outs")}
           </fieldset>
 
-          <button type="submit">Save match</button>
+          </div>
+          </fieldset>
+
+          <button type="submit" id="saveMatch">Save match</button>
           <button type="button" class="secondary" id="remove">Delete match</button>
           <button type="button" class="secondary" id="clear">Clear all matches for this player</button>
+          <button type="button" class="secondary" id="editStats">Edit stats</button>
           <button type="button" class="secondary" id="editButton">Edit player</button>
           <button type="button" class="secondary" id="deletePlayer">Delete player</button>
           </div>
@@ -750,11 +806,15 @@
 
       function toggle() {
         ["", "2"].forEach(n => {
-          ["position", "runs", "balls", "fours", "sixes", "notOut"].forEach(id => { $(id + n).disabled = $("noBat" + n).checked; });
-          ["overs", "given", "wickets"].forEach(id => { $(id + n).disabled = $("noBowl" + n).checked; });
+          ["position", "runs", "balls", "fours", "sixes", "notOut", "howOut"].forEach(id => { $(id + n).disabled = $("noBat" + n).checked; });
+          $("howOutRow" + n).hidden = $("notOut" + n).checked;
+          ["overs", "maidens", "given", "wickets"].forEach(id => { $(id + n).disabled = $("noBowl" + n).checked; });
         });
         $("secondArea").hidden = $("type").value !== "two";
         $("secondBoxes").hidden = !$("hasSecond").checked;
+        $("details").hidden = $("forfeit").checked;
+        const isNew = position() === current().matches.length;
+        $("everyoneRow").hidden = !($("forfeit").checked && isNew);
       }
 
       // Fills one innings' boxes, or sets sensible blanks if there's nothing saved
@@ -764,23 +824,28 @@
         const bowl = inn ? inn.bowl : null;
 
         $("noBat" + n).checked = inn ? !bat : role === "Bowler";
-        $("noBowl" + n).checked = inn ? !bowl : role === "Batter";
+        $("noBowl" + n).checked = inn ? !bowl : cardFields[role] === batCard;
         $("position" + n).value = (bat && inn.pos) || "";
         $("runs" + n).value = bat ? bat[0] : "";
         $("balls" + n).value = bat ? bat[1] : "";
         $("fours" + n).value = bat ? bat[3] || 0 : "";
         $("sixes" + n).value = bat ? bat[4] || 0 : "";
         $("notOut" + n).checked = Boolean(bat && bat[2]);
+        $("howOut" + n).value = (bat && bat[5]) || "";
         $("overs" + n).value = bowl ? overs(bowl[0]) : "";
+        $("maidens" + n).value = bowl ? bowl[3] || 0 : "";
         $("given" + n).value = bowl ? bowl[1] : "";
         $("wickets" + n).value = bowl ? bowl[2] : "";
       }
 
       // Fills the boxes with the chosen match, or blanks them for a new one
       function loadMatch() {
-        const m = current().matches[$("match").value];
+        const m = current().matches[position()];
 
-        loadInnings("", m);
+        $("forfeit").checked = Boolean(m && m.forfeit);
+        $("everyone").checked = true;
+        // A forfeit has no innings saved, so show the usual blank boxes
+        loadInnings("", m && !m.forfeit ? m : undefined);
         $("hasSecond").checked = Boolean(m && m.second);
         loadInnings("2", m && m.second);
         $("catches").value = m && m.field ? m.field[0] : "";
@@ -791,16 +856,49 @@
         $("type").value = (m && m.type) || "";
         $("venue").value = (m && m.venue) || "";
         $("remove").disabled = !m;
+        // A saved round stays locked until Edit stats is pressed
+        setLocked(Boolean(m));
         toggle();
       }
 
+      // Keeps a player's games in round order
+      const sortRounds = player => player.matches.sort((a, b) => a.round - b.round);
+
+      // The round chosen under Match, and where this player's record for it is
+      // (the end of their list if they don't have one yet)
+      const chosenRound = () => Number($("match").value);
+      function position() {
+        const i = current().matches.findIndex(m => m.round === chosenRound());
+        return i < 0 ? current().matches.length : i;
+      }
+
+      function setLocked(locked) {
+        $("lockable").disabled = locked;
+        $("saveMatch").disabled = locked;
+        $("editStats").disabled = !locked;
+      }
+
+      $("editStats").onclick = () => {
+        setLocked(false);
+        say("Editing " + $("match").selectedOptions[0].text + ". Make your changes, then press Save match.");
+        $("match").scrollIntoView();
+      };
+
+      // Rounds are counted across the whole club, so a missed game doesn't
+      // change the numbering. The next new round is added automatically.
       function listMatches(selected) {
-        const count = current().matches.length;
-        const names = labels(current().matches);
-        $("match").innerHTML = names
-          .map((name, i) => `<option value="${i}">${name}</option>`).join("") +
-          `<option value="${count}">New match</option>`;
-        $("match").value = selected === undefined ? count : selected;
+        const matches = current().matches;
+        const names = labels(matches);
+        const latest = Math.max(0, ...players.flatMap(p => p.matches.map(m => m.round)));
+        let options = "";
+        for (let r = 1; r <= latest; r++) {
+          const i = matches.findIndex(m => m.round === r);
+          options += `<option value="${r}">Round ${r}${i < 0 ? " (not entered)" : " · " + names[i]}</option>`;
+        }
+        options += `<option value="${latest + 1}">Round ${latest + 1} (new)</option>`;
+        $("match").innerHTML = options;
+        const missingLatest = latest && !matches.some(m => m.round === latest);
+        $("match").value = selected || (missingLatest ? latest : latest + 1);
         loadMatch();
       }
 
@@ -845,7 +943,7 @@
         $("editRole").value = player.role;
         $("editPlayer").hidden = false;
         // Start on their latest match, ready to correct it
-        if (player.matches.length) listMatches(player.matches.length - 1);
+        if (player.matches.length) listMatches(player.matches[player.matches.length - 1].round);
         say("");
         $("editPlayer").scrollIntoView();
       }
@@ -967,7 +1065,7 @@
       $("player").onchange = choosePlayer;
       $("addPlayer").onclick = addPlayer;
       $("match").onchange = () => { loadMatch(); say(""); };
-      ["type", "hasSecond", "noBat", "noBowl", "noBat2", "noBowl2"].forEach(id => { $(id).onchange = toggle; });
+      ["type", "forfeit", "hasSecond", "noBat", "noBowl", "noBat2", "noBowl2", "notOut", "notOut2"].forEach(id => { $(id).onchange = toggle; });
 
       // Reads one innings into target. Returns a message if something is wrong.
       function readInnings(n, target) {
@@ -991,7 +1089,8 @@
             return where + "Those 4s and 6s add up to more than the runs scored.";
           }
           target.pos = Number($("position" + n).value);
-          target.bat = [runs, balls, $("notOut" + n).checked, fours, sixes];
+          const notOut = $("notOut" + n).checked;
+          target.bat = [runs, balls, notOut, fours, sixes, notOut ? "" : $("howOut" + n).value];
         }
 
         if (!$("noBowl" + n).checked) {
@@ -1001,9 +1100,36 @@
             return where + "Enter overs (like 7 or 7.3), runs against and wickets, or tick N/A for bowling.";
           }
           if (wickets > 10) return where + "A bowler can take at most 10 wickets in an innings.";
-          target.bowl = [Number(parts[1]) * 6 + Number(parts[2] || 0), given, wickets];
+          // Blank maidens count as 0
+          const maidens = $("maidens" + n).value === "" ? 0 : whole("maidens" + n);
+          if (maidens === null) return where + "Maiden overs must be a whole number.";
+          if (maidens > Number(parts[1])) {
+            return where + "There can't be more maidens than completed overs.";
+          }
+          target.bowl = [Number(parts[1]) * 6 + Number(parts[2] || 0), given, wickets, maidens];
         }
         return "";
+      }
+
+      function saveForfeit() {
+        const type = $("type").value, round = chosenRound();
+        if (!type) return say("Choose the match type, so the game can be numbered.");
+
+        const player = current();
+        const index = position();
+        const forAll = index === player.matches.length && $("everyone").checked;
+
+        let skipped = 0;
+        (forAll ? players : [player]).forEach(p => {
+          // Don't overwrite a game someone else already has for this round
+          if (p !== player && p.matches.some(m => m.round === round)) { skipped++; return; }
+          p.matches[p === player ? index : p.matches.length] = { round, type, forfeit: true };
+          sortRounds(p);
+        });
+        const ok = save();
+        listMatches();
+        say("Round " + round + " forfeit saved for " + (forAll ? "every player" : player.name) + ". " +
+          (skipped ? skipped + " player(s) already had that round and were not changed. " : "") + stored(ok));
       }
 
       $("form").onsubmit = event => {
@@ -1011,9 +1137,12 @@
         if ($("player").value === "new") return addPlayer();   // Enter key
         const match = {};
 
+        if ($("forfeit").checked) return saveForfeit();
+
         if (!$("type").value || !$("venue").value || !$("opponent").value) {
           return say("Choose the match type, home / neutral / away, and opponent.");
         }
+        match.round = chosenRound();
         match.type = $("type").value;
         match.venue = $("venue").value;
 
@@ -1037,16 +1166,16 @@
         }
         match.opp = $("opponent").value;
 
-        const index = Number($("match").value);
-        current().matches[index] = match;
+        current().matches[position()] = match;
+        sortRounds(current());
         const ok = save();
         listMatches();
-        say(labels(current().matches)[index] + " for " + current().name + ": " + stored(ok));
+        say("Round " + match.round + " for " + current().name + ": " + stored(ok));
       };
 
       $("remove").onclick = () => {
-        const index = Number($("match").value);
-        if (!sure("remove", "Delete " + labels(current().matches)[index] + "? Later games of the same type will move up one number.")) return;
+        const index = position(), round = chosenRound();
+        if (!sure("remove", "Delete Round " + round + " for " + current().name + "?")) return;
         current().matches.splice(index, 1);
         const ok = save();
         listMatches();
