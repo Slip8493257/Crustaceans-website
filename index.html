@@ -135,6 +135,13 @@
       border: 1px solid var(--line); border-radius: 8px;
     }
 
+    #extraList {
+      max-height: 220px; overflow-y: auto; margin-bottom: 12px; padding: 12px 12px 0;
+      border: 1px solid var(--line); border-radius: 8px;
+    }
+    #extraList[hidden] { display: none; }
+    #extraList label { font-weight: normal; }
+
     .player-link { color: var(--primary); font-weight: bold; }
 
     main { padding: 34px 0 55px; }
@@ -878,6 +885,8 @@
           </label>
           <fieldset id="lockable">
           <label><input type="checkbox" id="forfeit"> Forfeit (no stats for this game)</label>
+          <label id="extraRow" hidden><input type="checkbox" id="extra"> Choose other players to forfeit too</label>
+          <div id="extraList" hidden></div>
           <label id="everyoneRow" hidden><input type="checkbox" id="everyone"> Add this forfeit for every player</label>
 
           <div id="details">
@@ -979,6 +988,8 @@
         $("details").hidden = $("forfeit").checked;
         const isNew = position() === current().matches.length;
         $("everyoneRow").hidden = !($("forfeit").checked && isNew);
+        $("extraRow").hidden = !$("forfeit").checked || players.length < 2;
+        $("extraList").hidden = $("extraRow").hidden || !$("extra").checked;
       }
 
       // Fills one innings' boxes, or sets sensible blanks if there's nothing saved
@@ -1002,12 +1013,30 @@
         $("wickets" + n).value = bowl ? bowl[2] : "";
       }
 
+      // A tick box for each other player. Anyone who already has this round is greyed out.
+      function listExtras() {
+        const player = current(), round = chosenRound();
+        $("extraList").innerHTML = [...players]
+          .filter(p => p !== player)
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map(p => {
+            const done = p.matches.some(m => m.round === round);
+            return `<label><input type="checkbox" value="${p.id}" ${done ? "disabled" : ""}> ${p.name}${done ? " (already has this round)" : ""}</label>`;
+          }).join("");
+      }
+
+      // "Every player" and choosing players can't both be ticked
+      $("extra").onchange = () => { if ($("extra").checked) $("everyone").checked = false; toggle(); };
+      $("everyone").onchange = () => { if ($("everyone").checked) $("extra").checked = false; toggle(); };
+
       // Fills the boxes with the chosen match, or blanks them for a new one
       function loadMatch() {
         const m = current().matches[position()];
 
         $("forfeit").checked = Boolean(m && m.forfeit);
-        $("everyone").checked = true;
+        $("everyone").checked = false;
+        $("extra").checked = false;
+        listExtras();
         // A forfeit has no innings saved, so show the usual blank boxes
         loadInnings("", m && !m.forfeit ? m : undefined);
         $("hasSecond").checked = Boolean(m && m.second);
@@ -1282,9 +1311,13 @@
         const player = current();
         const index = position();
         const forAll = index === player.matches.length && $("everyone").checked;
+        const picked = $("extra").checked
+          ? [...$("extraList").querySelectorAll("input:checked")].map(box => players.find(p => p.id === box.value)).filter(Boolean)
+          : [];
+        const targets = forAll ? players : [player, ...picked];
 
         let skipped = 0;
-        (forAll ? players : [player]).forEach(p => {
+        targets.forEach(p => {
           // Don't overwrite a game someone else already has for this round
           if (p !== player && p.matches.some(m => m.round === round)) { skipped++; return; }
           p.matches[p === player ? index : p.matches.length] = { round, type, forfeit: true };
@@ -1292,7 +1325,7 @@
         });
         const ok = save();
         listMatches();
-        say("Round " + round + " forfeit saved for " + (forAll ? "every player" : player.name) + ". " +
+        say("Round " + round + " forfeit saved for " + (forAll ? "every player" : targets.map(p => p.name).join(", ")) + ". " +
           (skipped ? skipped + " player(s) already had that round and were not changed. " : "") + stored(ok));
       }
 
