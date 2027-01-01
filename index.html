@@ -153,6 +153,8 @@
     .card-top { padding: 20px; border-bottom: 1px solid var(--line); }
     .player-card h3 { margin: 0 0 7px; font-size: 21px; }
 
+    .match-count { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+
     .role {
       display: inline-block;
       color: var(--primary);
@@ -414,10 +416,17 @@
         <span class="stat-value">${stats[f]}</span>
       </div>`).join("");
 
+    // "3 matches this season" (forfeits don't count)
+    const matchCount = player => {
+      const n = getStats(player).Matches;
+      return `<p class="match-count">${n} ${n === 1 ? "match" : "matches"} this season</p>`;
+    };
+
     const card = (player, title, fields, link) => `
       <article class="player-card">
         <div class="card-top">
           <h3>${title}</h3>
+          ${link ? matchCount(player) : ""}
           <span class="role">${player.role}</span>
         </div>
         <div class="card-stats">${statsGrid(getStats(player), fields)}</div>
