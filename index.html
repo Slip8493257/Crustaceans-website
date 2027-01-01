@@ -434,6 +434,10 @@
       </article>`;
 
 
+    // Most matches played first, then alphabetical (a copy, so the saved order stays)
+    const byMatches = () => [...players].sort((a, b) =>
+      getStats(b).Matches - getStats(a).Matches || a.name.localeCompare(b.name));
+
     function homePage() {
       return `
         <div class="section-heading">
@@ -442,7 +446,7 @@
           </div>
         </div>
         <section class="player-grid" aria-label="Player statistics">
-          ${players.map(p => card(p, p.name, cardFields[p.role], true)).join("")
+          ${byMatches().map(p => card(p, p.name, cardFields[p.role], true)).join("")
             || `<p>No players yet. Add one in <a class="player-link" href="#update">Update Stats</a>.</p>`}
         </section>`;
     }
